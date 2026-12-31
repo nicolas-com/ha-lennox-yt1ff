@@ -14,8 +14,10 @@ from homeassistant.components.climate import (
 )
 from homeassistant.const import ATTR_TEMPERATURE, STATE_UNAVAILABLE, STATE_UNKNOWN, UnitOfTemperature
 from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.util.unit_conversion import TemperatureConverter
 
 from .const import CONF_TEMP_SENSOR
 from .entity import YT1FFEntity
@@ -39,7 +41,7 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddC
 
 class YT1FFClimate(YT1FFEntity, ClimateEntity):
     _attr_name = None
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_min_temp = MIN_TEMP
     _attr_max_temp = MAX_TEMP
     _attr_target_temperature_step = 1
@@ -75,9 +77,14 @@ class YT1FFClimate(YT1FFEntity, ClimateEntity):
             )
 
     def _read_sensor(self, st) -> None:
+        """Lit le capteur de température et le convertit en °C (unité native de l'entité)."""
+        self._current = None
+        if st is None or st.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return
         try:
-            self._current = float(st.state) if st and st.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN) else None
-        except ValueError:
+            unit = st.attributes.get("unit_of_measurement", UnitOfTemperature.CELSIUS)
+            self._current = TemperatureConverter.convert(float(st.state), unit, UnitOfTemperature.CELSIUS)
+        except (ValueError, HomeAssistantError):
             self._current = None
 
     @callback
@@ -92,11 +99,11 @@ class YT1FFClimate(YT1FFEntity, ClimateEntity):
         return MODE_TO_HVAC[s.mode] if s.power else HVACMode.OFF
 
     @property
-    def target_temperature(self) -> float:
+    def native_target_temperature(self) -> float:
         return float(self.controller.state.temperature)
 
     @property
-    def current_temperature(self) -> float | None:
+    def native_current_temperature(self) -> float | None:
         return self._current
 
     @property

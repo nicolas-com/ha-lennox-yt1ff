@@ -9,5 +9,5 @@
   "iot_class": "assumed_state",
   "issue_tracker": "https://github.com/nicolas-com/ha-lennox-yt1ff/issues",
   "requirements": [],
-  "version": "0.6.0"
+  "version": "0.6.1"
 }
